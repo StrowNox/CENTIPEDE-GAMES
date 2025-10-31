@@ -108,415 +108,453 @@
     <div id="final-score" style="font-size:30px; margin-top:15px;"></div>
     <button id="restart-btn">Jugar de nuevo</button>
   </div>
-
-<script>
-  const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
-  const box = 20; 
-  let snake, direction, food, score, speed, game, allApples = false;
-  let nextDirection = null;
-  let level = 1; 
-  let currentSpeedText = "Normal"; 
-  let isPaused = false; // 🔑 Nueva variable de estado de pausa
-
-  function initGame() {
-    snake = [{ x: 15 * box, y: 15 * box }];
-    direction = null;
-    nextDirection = null;
-    score = 0;
-    level = 1; 
-    isPaused = false; // Asegurar que no esté pausado
-    setGameSpeed(level); 
-    food = [randomFood()];
-    allApples = false;
-    document.getElementById('score').innerText = 'Puntaje: ' + score;
-    document.getElementById('speed-display').innerText = 'Velocidad: ' + currentSpeedText;
-    document.getElementById('game-over').style.visibility = 'hidden';
-    document.getElementById('level-up-message').style.visibility = 'hidden';
-    document.getElementById('pause-message').style.visibility = 'hidden'; // Ocultar mensaje de pausa
-    clearInterval(game);
-    game = setInterval(draw, speed);
-  }
-
-  function setGameSpeed(currentLevel) {
-    if (currentLevel === 1) {
-      speed = 150;
-      currentSpeedText = "Lento";
-    } else if (currentLevel === 2) {
-      speed = 100;
-      currentSpeedText = "Medio";
-    } else if (currentLevel === 3) {
-      speed = 70;
-      currentSpeedText = "Rápido";
-    } else { 
-      speed = 150;
-      currentSpeedText = "Normal";
-    }
-    document.getElementById('speed-display').innerText = 'Velocidad: ' + currentSpeedText;
-    if (!isPaused) { // Solo reiniciar el intervalo si NO está pausado
-        clearInterval(game); 
-        game = setInterval(draw, speed);
-    }
-  }
-
-  function randomFood() {
-    let newFood;
-    do {
-      newFood = {
-        x: Math.floor(Math.random() * (canvas.width / box)) * box,
-        y: Math.floor(Math.random() * (canvas.height / box)) * box
-      };
-    } while (collision(newFood, snake)); 
-    return newFood;
-  }
-  
-  // 🔑 Función de pausa
-  function togglePause() {
-      if (document.getElementById('game-over').style.visibility === 'visible') return; // No pausar si el juego terminó
-
-      isPaused = !isPaused;
-      if (isPaused) {
-          clearInterval(game);
-          document.getElementById('pause-message').style.visibility = 'visible';
-      } else {
-          game = setInterval(draw, speed);
-          document.getElementById('pause-message').style.visibility = 'hidden';
-      }
-  }
-
-  document.addEventListener('keydown', e => {
-      // 🔑 Manejo de la tecla Escape o P
-      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
-          togglePause();
-          return;
-      }
-      
-      // Bloquear control si está pausado
-      if (isPaused) return; 
-
-      if (e.key === 'ArrowLeft' && direction !== 'RIGHT' && nextDirection !== 'LEFT') nextDirection = 'LEFT';
-      else if (e.key === 'ArrowUp' && direction !== 'DOWN' && nextDirection !== 'UP') nextDirection = 'UP';
-      else if (e.key === 'ArrowRight' && direction !== 'LEFT' && nextDirection !== 'RIGHT') nextDirection = 'RIGHT';
-      else if (e.key === 'ArrowDown' && direction !== 'UP' && nextDirection !== 'DOWN') nextDirection = 'DOWN';
-  });
-
-  function drawGrid() {
-    ctx.strokeStyle = '#282828'; 
-    for (let i = 0; i <= canvas.width; i += box) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, canvas.height);
-      ctx.stroke();
-    }
-    for (let j = 0; j <= canvas.height; j += box) {
-      ctx.beginPath();
-      ctx.moveTo(0, j);
-      ctx.lineTo(canvas.width, j);
-      ctx.stroke();
-    }
-  }
-
-  // 🔑 CAMBIO CLAVE: Dibujo de la araña con colores que contrastan (Rojo)
-  function drawSpider(x, y) {
-    const spiderBodyRadius = box * 0.3;
-    const spiderHeadRadius = box * 0.15;
-    const legLength = box * 0.4;
-    const legOffset = box * 0.05;
-
-    // Sombra blanca para contraste y brillo
-    ctx.shadowBlur = 10;
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.9)'; 
-
-    // Cuerpo (Rojo vibrante)
-    ctx.fillStyle = '#ff3333'; 
-    ctx.beginPath();
-    ctx.arc(x + box / 2, y + box / 2 + box * 0.1, spiderBodyRadius, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Cabeza (Rojo un poco más oscuro)
-    ctx.fillStyle = '#cc0000'; 
-    ctx.beginPath();
-    ctx.arc(x + box / 2, y + box / 2 - box * 0.15, spiderHeadRadius, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Ojos (blanco)
-    ctx.fillStyle = 'white';
-    ctx.beginPath();
-    ctx.arc(x + box / 2 - box * 0.05, y + box / 2 - box * 0.18, box * 0.02, 0, Math.PI * 2);
-    ctx.arc(x + box / 2 + box * 0.05, y + box / 2 - box * 0.18, box * 0.02, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Patas (Gris claro para que contrasten ligeramente)
-    ctx.strokeStyle = '#cccccc'; 
-    ctx.lineWidth = 2;
-
-    for (let i = 0; i < 4; i++) { 
-        const angle = -Math.PI / 2 + (i * Math.PI / 4) - Math.PI / 8; 
-        const angle2 = Math.PI / 2 - (i * Math.PI / 4) + Math.PI / 8; 
-
-        // Pata izquierda superior
-        ctx.beginPath();
-        ctx.moveTo(x + box / 2 + Math.cos(angle - 0.2) * legOffset, y + box / 2 + Math.sin(angle - 0.2) * legOffset);
-        ctx.lineTo(x + box / 2 + Math.cos(angle) * (legOffset + legLength), y + box / 2 + Math.sin(angle) * (legOffset + legLength));
-        ctx.stroke();
-
-        // Pata derecha superior
-        ctx.beginPath();
-        ctx.moveTo(x + box / 2 + Math.cos(angle2 + 0.2) * legOffset, y + box / 2 + Math.sin(angle2 + 0.2) * legOffset);
-        ctx.lineTo(x + box / 2 + Math.cos(angle2) * (legOffset + legLength), y + box / 2 + Math.sin(angle2) * (legOffset + legLength));
-        ctx.stroke();
-    }
-    ctx.shadowBlur = 0;
-  }
-  
-  // (La función drawSnakePart permanece sin cambios)
-
-  function drawSnakePart(x, y, isHead = false, angle = 0) {
-    ctx.shadowBlur = 10;
-    ctx.shadowColor = 'rgba(255, 235, 59, 0.7)'; 
-
-    const segmentSize = box * 0.7; 
-    const legLength = box * 0.2; 
-    const legOffset = box * 0.25; 
-
-    const gradient = ctx.createRadialGradient(x + box * 0.4, y + box * 0.4, segmentSize * 0.2, x + box / 2, y + box / 2, segmentSize / 2);
-    gradient.addColorStop(0, '#ffea00'); 
-    gradient.addColorStop(0.8, '#ffc400'); 
-    gradient.addColorStop(1, '#e0b800'); 
-
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.arc(x + box / 2, y + box / 2, segmentSize / 2, 0, Math.PI * 2); 
-    ctx.fill();
-
-    ctx.strokeStyle = '#a0522d'; 
-    ctx.lineWidth = 2;
-    const numLegs = 2; 
-    for (let i = 0; i < numLegs; i++) {
-        const legAngle1 = angle + Math.PI/2 + (i * 0.5) - 0.25; 
-        const legAngle2 = angle - Math.PI/2 - (i * 0.5) + 0.25; 
-
-        ctx.beginPath();
-        ctx.moveTo(x + box / 2 + Math.cos(legAngle1) * legOffset, y + box / 2 + Math.sin(legAngle1) * legOffset);
-        ctx.lineTo(x + box / 2 + Math.cos(legAngle1) * (legOffset + legLength), y + box / 2 + Math.sin(legAngle1) * (legOffset + legLength));
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(x + box / 2 + Math.cos(legAngle2) * legOffset, y + box / 2 + Math.sin(legAngle2) * legOffset);
-        ctx.lineTo(x + box / 2 + Math.cos(legAngle2) * (legOffset + legLength), y + box / 2 + Math.sin(legAngle2) * (legOffset + legLength));
-        ctx.stroke();
-    }
-
-    if (isHead) {
-      const eyeOffset = box * 0.2;
-      const eyeRadius = box * 0.12; 
-      const pupilRadius = box * 0.06;
-
-      ctx.fillStyle = 'white';
-      ctx.beginPath();
-      ctx.arc(x + box / 2 - eyeOffset, y + box / 2 - eyeOffset, eyeRadius, 0, Math.PI * 2);
-      ctx.arc(x + box / 2 + eyeOffset, y + box / 2 - eyeOffset, eyeRadius, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = 'black';
-      ctx.beginPath();
-      ctx.arc(x + box / 2 - eyeOffset, y + box / 2 - eyeOffset, pupilRadius, 0, Math.PI * 2);
-      ctx.arc(x + box / 2 + eyeOffset, y + box / 2 - eyeOffset, pupilRadius, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = '#a0522d';
-      ctx.lineWidth = 2;
-      const antennaLength = box * 0.6;
-      const antennaBend = box * 0.1;
-
-      ctx.beginPath();
-      ctx.moveTo(x + box / 2 - eyeOffset, y + box / 2 - eyeOffset - eyeRadius);
-      ctx.quadraticCurveTo(
-        x + box / 2 - eyeOffset - antennaBend, y + box / 2 - eyeOffset - eyeRadius - antennaLength / 2,
-        x + box / 2 - eyeOffset - antennaBend * 2, y + box / 2 - eyeOffset - eyeRadius - antennaLength
-      );
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(x + box / 2 + eyeOffset, y + box / 2 - eyeOffset - eyeRadius);
-      ctx.quadraticCurveTo(
-        x + box / 2 + eyeOffset + antennaBend, y + box / 2 - eyeOffset - eyeRadius - antennaLength / 2,
-        x + box / 2 + eyeOffset + antennaBend * 2, y + box / 2 - eyeOffset - eyeRadius - antennaLength
-      );
-      ctx.stroke();
-    }
-    ctx.shadowBlur = 0; 
-  }
-
-
-  function draw() {
-      // 🔑 Salir inmediatamente si el juego está pausado.
-      if (isPaused) return; 
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      drawGrid();
-
-      food.forEach(f => drawSpider(f.x, f.y));
-
-      if (nextDirection) {
-        direction = nextDirection;
-        nextDirection = null;
-      }
-      
-      let headX = snake[0].x;
-      let headY = snake[0].y;
-
-      const step = box; 
-
-      if (direction === 'LEFT') headX -= step;
-      if (direction === 'UP') headY -= step;
-      if (direction === 'RIGHT') headX += step;
-      if (direction === 'DOWN') headY += step;
-
-      let headAngle = 0; 
-      if (direction === 'RIGHT') headAngle = 0;
-      else if (direction === 'DOWN') headAngle = Math.PI / 2;
-      else if (direction === 'LEFT') headAngle = Math.PI;
-      else if (direction === 'UP') headAngle = -Math.PI / 2;
-
-      let ate = false;
-      for (let i = 0; i < food.length; i++) {
-        if (headX === food[i].x && headY === food[i].y) {
-          ate = true;
-          score++;
-          document.getElementById('score').innerText = 'Puntaje: ' + score;
-          food.splice(i, 1);
-          if (!allApples) food.push(randomFood());
-          break;
-        }
-      }
-
-      if (!ate) {
-        snake.pop();
-      }
-
-      const newHead = { x: headX, y: headY };
-
-      if (
-        headX < 0 || headY < 0 ||
-        headX >= canvas.width || headY >= canvas.height ||
-        collision(newHead, snake)
-      ) {
-        clearInterval(game);
-        gameOver();
-        return;
-      }
-
-      snake.unshift(newHead);
-
-      // Lógica de niveles y victoria
-      let levelChanged = false;
-      if (score >= 15 && level === 1) {
-          level = 2;
-          levelChanged = true;
-          showMessage("¡NIVEL 2 DESBLOQUEADO!", '#6eff6e');
-      } else if (score >= 20 && level === 2) {
-          level = 3;
-          levelChanged = true;
-          showMessage("¡NIVEL 3 DESBLOQUEADO!", '#6eff6e');
-      }
-
-      if (levelChanged) {
-          setGameSpeed(level);
-      }
-
-      if (score >= 30 && level === 3) {
-          winGame();
-          return;
-      }
-
-      for (let i = 0; i < snake.length; i++) {
-          let segmentAngle = headAngle; 
-          if (i < snake.length -1) { 
-              const dx = snake[i+1].x - snake[i].x;
-              const dy = snake[i+1].y - snake[i].y;
-              segmentAngle = Math.atan2(dy, dx) + Math.PI; 
-          } else if (i > 0) { 
-              const dx = snake[i].x - snake[i-1].x;
-              const dy = snake[i].y - snake[i-1].y;
-              segmentAngle = Math.atan2(dy, dx) + Math.PI; 
-          }
-          drawSnakePart(snake[i].x, snake[i].y, i === 0, segmentAngle);
-      }
-  }
-
-  function triggerAllApples() {
-    allApples = true;
-    food = [];
-    for (let x = 0; x < canvas.width; x += box) {
-      for (let y = 0; y < canvas.height; y += box) {
-        if (!collision({x, y}, snake)) {
-          food.push({ x, y });
-        }
-      }
-    }
-    setTimeout(() => {
-      allApples = false;
-      food = [randomFood()]; 
-    }, 2000); 
-  }
-
-  function collision(head, arr) {
-    return arr.some(seg => seg.x === head.x && seg.y === head.y);
-  }
-
-  function showMessage(message, color) {
-    const levelUpDiv = document.getElementById('level-up-message');
-    levelUpDiv.innerText = message;
-    levelUpDiv.style.color = color;
-    levelUpDiv.style.textShadow = `0 0 20px ${color}, 0 0 40px ${color}`;
-    levelUpDiv.style.visibility = 'visible';
+  <script>
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const box = 20; 
+      let snake, direction, food, score, speed, game, allApples = false;
+      let nextDirection = null;
+      let level = 1; 
+      let currentSpeedText = "Normal"; 
+      let isPaused = false; 
     
-    // Al mostrar el mensaje de nivel, pausamos el juego brevemente
-    clearInterval(game); 
-    setTimeout(() => {
-        levelUpDiv.style.visibility = 'hidden';
-        if (!isPaused) { // Solo reanudar si no está en pausa manual
-            game = setInterval(draw, speed); 
-        }
-    }, 1500); 
-  }
-
-  function gameOver() {
-    const overlay = document.getElementById('game-over');
-    document.getElementById('end-message').innerText = '🐛 ¡GAME OVER! 🕷️';
-    document.getElementById('final-score').innerText = 'Puntaje final: ' + score + ' (Nivel ' + level + ')';
-    overlay.style.visibility = 'visible';
-    clearInterval(game);
-  }
-
-  function winGame() {
-    clearInterval(game);
-    const overlay = document.getElementById('game-over');
-    document.getElementById('end-message').innerText = '🎉 ¡HAS GANADO! 🏆';
-    document.getElementById('final-score').innerText = 'Puntaje final: ' + score + ' (¡Todos los niveles completados!)';
-    overlay.style.visibility = 'visible';
-  }
-
-  document.getElementById('restart-btn').addEventListener('click', initGame);
-
-  // (Bloque de compatibilidad roundRect se mantiene)
-  if (!CanvasRenderingContext2D.prototype.roundRect) {
-    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
-      if (w < 2 * r) r = w / 2;
-      if (h < 2 * r) r = h / 2;
-      this.beginPath();
-      this.moveTo(x + r, y);
-      this.arcTo(x + w, y, x + w, y + h, r);
-      this.arcTo(x + w, y + h, x, y + h, r);
-      this.arcTo(x, y + h, x, y, r);
-      this.arcTo(x, y, x + w, y, r);
-      this.closePath();
-      return this;
-    };
-  }
-
-  initGame();
-</script>
-</body>
-</html>
+      // 🔑 Variables para control táctil
+      let touchStartX = 0;
+      let touchStartY = 0;
+      const minSwipeDistance = 30; // Distancia mínima para registrar un deslizamiento
+    
+      function initGame() {
+        snake = [{ x: 15 * box, y: 15 * box }];
+        direction = null;
+        nextDirection = null;
+        score = 0;
+        level = 1; 
+        isPaused = false; 
+        setGameSpeed(level); 
+        food = [randomFood()];
+        allApples = false;
+        document.getElementById('score').innerText = 'Puntaje: ' + score;
+        document.getElementById('speed-display').innerText = 'Velocidad: ' + currentSpeedText;
+        document.getElementById('game-over').style.visibility = 'hidden';
+        document.getElementById('level-up-message').style.visibility = 'hidden';
+        document.getElementById('pause-message').style.visibility = 'hidden'; 
+        clearInterval(game);
+        game = setInterval(draw, speed);
+      }
+    
+      function setGameSpeed(currentLevel) {
+        if (currentLevel === 1) {
+          speed = 150;
+          currentSpeedText = "Lento";
+        } else if (currentLevel === 2) {
+          speed = 100;
+          currentSpeedText = "Medio";
+        } else if (currentLevel === 3) {
+          speed = 70;
+          currentSpeedText = "Rápido";
+        } else { 
+          speed = 150;
+          currentSpeedText = "Normal";
+        }
+        document.getElementById('speed-display').innerText = 'Velocidad: ' + currentSpeedText;
+        if (!isPaused) { 
+            clearInterval(game); 
+            game = setInterval(draw, speed);
+        }
+      }
+    
+      function randomFood() {
+        let newFood;
+        do {
+          newFood = {
+            x: Math.floor(Math.random() * (canvas.width / box)) * box,
+            y: Math.floor(Math.random() * (canvas.height / box)) * box
+          };
+        } while (collision(newFood, snake)); 
+        return newFood;
+      }
+      
+      // Función de pausa
+      function togglePause() {
+          if (document.getElementById('game-over').style.visibility === 'visible') return; 
+    
+          isPaused = !isPaused;
+          if (isPaused) {
+              clearInterval(game);
+              document.getElementById('pause-message').style.visibility = 'visible';
+          } else {
+              game = setInterval(draw, speed);
+              document.getElementById('pause-message').style.visibility = 'hidden';
+          }
+      }
+      
+      // --- 🔑 NUEVOS MANEJADORES DE EVENTOS TÁCTILES ---
+    
+      canvas.addEventListener('touchstart', e => {
+          if (isPaused || document.getElementById('game-over').style.visibility === 'visible') return;
+          
+          const touch = e.touches[0];
+          touchStartX = touch.clientX;
+          touchStartY = touch.clientY;
+      }, false);
+    
+      canvas.addEventListener('touchmove', e => {
+          e.preventDefault(); // EVITA EL SCROLL EN MÓVIL AL JUGAR
+      }, false);
+    
+      canvas.addEventListener('touchend', e => {
+          if (isPaused || document.getElementById('game-over').style.visibility === 'visible') return;
+          
+          // Utilizamos la posición del último toque registrado
+          const touchEndX = e.changedTouches[0].clientX;
+          const touchEndY = e.changedTouches[0].clientY;
+    
+          const dx = touchEndX - touchStartX;
+          const dy = touchEndY - touchStartY;
+          
+          // Si el movimiento es demasiado pequeño, lo ignoramos
+          if (Math.abs(dx) < minSwipeDistance && Math.abs(dy) < minSwipeDistance) return;
+    
+          if (Math.abs(dx) > Math.abs(dy)) { 
+              // Movimiento horizontal (Izquierda/Derecha)
+              if (dx < 0 && direction !== 'RIGHT' && nextDirection !== 'LEFT') nextDirection = 'LEFT';
+              else if (dx > 0 && direction !== 'LEFT' && nextDirection !== 'RIGHT') nextDirection = 'RIGHT';
+          } else { 
+              // Movimiento vertical (Arriba/Abajo)
+              if (dy < 0 && direction !== 'DOWN' && nextDirection !== 'UP') nextDirection = 'UP';
+              else if (dy > 0 && direction !== 'UP' && nextDirection !== 'DOWN') nextDirection = 'DOWN';
+          }
+      }, false);
+    
+      // --- FIN DE NUEVOS MANEJADORES DE EVENTOS TÁCTILES ---
+    
+      document.addEventListener('keydown', e => {
+          // Manejo de la tecla Escape o P (funciona también en escritorio)
+          if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+              togglePause();
+              return;
+          }
+          
+          // Bloquear control si está pausado
+          if (isPaused) return; 
+    
+          if (e.key === 'ArrowLeft' && direction !== 'RIGHT' && nextDirection !== 'LEFT') nextDirection = 'LEFT';
+          else if (e.key === 'ArrowUp' && direction !== 'DOWN' && nextDirection !== 'UP') nextDirection = 'UP';
+          else if (e.key === 'ArrowRight' && direction !== 'LEFT' && nextDirection !== 'RIGHT') nextDirection = 'RIGHT';
+          else if (e.key === 'ArrowDown' && direction !== 'UP' && nextDirection !== 'DOWN') nextDirection = 'DOWN';
+      });
+    
+      function drawGrid() {
+        ctx.strokeStyle = '#282828'; 
+        for (let i = 0; i <= canvas.width; i += box) {
+          ctx.beginPath();
+          ctx.moveTo(i, 0);
+          ctx.lineTo(i, canvas.height);
+          ctx.stroke();
+        }
+        for (let j = 0; j <= canvas.height; j += box) {
+          ctx.beginPath();
+          ctx.moveTo(0, j);
+          ctx.lineTo(canvas.width, j);
+          ctx.stroke();
+        }
+      }
+    
+      function drawSpider(x, y) {
+        const spiderBodyRadius = box * 0.3;
+        const spiderHeadRadius = box * 0.15;
+        const legLength = box * 0.4;
+        const legOffset = box * 0.05;
+    
+        // Sombra blanca para contraste y brillo
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.9)'; 
+    
+        // Cuerpo (Rojo vibrante)
+        ctx.fillStyle = '#ff3333'; 
+        ctx.beginPath();
+        ctx.arc(x + box / 2, y + box / 2 + box * 0.1, spiderBodyRadius, 0, Math.PI * 2);
+        ctx.fill();
+    
+        // Cabeza (Rojo un poco más oscuro)
+        ctx.fillStyle = '#cc0000'; 
+        ctx.beginPath();
+        ctx.arc(x + box / 2, y + box / 2 - box * 0.15, spiderHeadRadius, 0, Math.PI * 2);
+        ctx.fill();
+    
+        // Ojos (blanco)
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        ctx.arc(x + box / 2 - box * 0.05, y + box / 2 - box * 0.18, box * 0.02, 0, Math.PI * 2);
+        ctx.arc(x + box / 2 + box * 0.05, y + box / 2 - box * 0.18, box * 0.02, 0, Math.PI * 2);
+        ctx.fill();
+    
+        // Patas (Gris claro para que contrasten ligeramente)
+        ctx.strokeStyle = '#cccccc'; 
+        ctx.lineWidth = 2;
+    
+        for (let i = 0; i < 4; i++) { 
+            const angle = -Math.PI / 2 + (i * Math.PI / 4) - Math.PI / 8; 
+            const angle2 = Math.PI / 2 - (i * Math.PI / 4) + Math.PI / 8; 
+    
+            // Pata izquierda superior
+            ctx.beginPath();
+            ctx.moveTo(x + box / 2 + Math.cos(angle - 0.2) * legOffset, y + box / 2 + Math.sin(angle - 0.2) * legOffset);
+            ctx.lineTo(x + box / 2 + Math.cos(angle) * (legOffset + legLength), y + box / 2 + Math.sin(angle) * (legOffset + legLength));
+            ctx.stroke();
+    
+            // Pata derecha superior
+            ctx.beginPath();
+            ctx.moveTo(x + box / 2 + Math.cos(angle2 + 0.2) * legOffset, y + box / 2 + Math.sin(angle2 + 0.2) * legOffset);
+            ctx.lineTo(x + box / 2 + Math.cos(angle2) * (legOffset + legLength), y + box / 2 + Math.sin(angle2) * (legOffset + legLength));
+            ctx.stroke();
+        }
+        ctx.shadowBlur = 0;
+      }
+      
+      function drawSnakePart(x, y, isHead = false, angle = 0) {
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = 'rgba(255, 235, 59, 0.7)'; 
+    
+        const segmentSize = box * 0.7; 
+        const legLength = box * 0.2; 
+        const legOffset = box * 0.25; 
+    
+        const gradient = ctx.createRadialGradient(x + box * 0.4, y + box * 0.4, segmentSize * 0.2, x + box / 2, y + box / 2, segmentSize / 2);
+        gradient.addColorStop(0, '#ffea00'); 
+        gradient.addColorStop(0.8, '#ffc400'); 
+        gradient.addColorStop(1, '#e0b800'); 
+    
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(x + box / 2, y + box / 2, segmentSize / 2, 0, Math.PI * 2); 
+        ctx.fill();
+    
+        ctx.strokeStyle = '#a0522d'; 
+        ctx.lineWidth = 2;
+        const numLegs = 2; 
+        for (let i = 0; i < numLegs; i++) {
+            const legAngle1 = angle + Math.PI/2 + (i * 0.5) - 0.25; 
+            const legAngle2 = angle - Math.PI/2 - (i * 0.5) + 0.25; 
+    
+            ctx.beginPath();
+            ctx.moveTo(x + box / 2 + Math.cos(legAngle1) * legOffset, y + box / 2 + Math.sin(legAngle1) * legOffset);
+            ctx.lineTo(x + box / 2 + Math.cos(legAngle1) * (legOffset + legLength), y + box / 2 + Math.sin(legAngle1) * (legOffset + legLength));
+            ctx.stroke();
+    
+            ctx.beginPath();
+            ctx.moveTo(x + box / 2 + Math.cos(legAngle2) * legOffset, y + box / 2 + Math.sin(legAngle2) * legOffset);
+            ctx.lineTo(x + box / 2 + Math.cos(legAngle2) * (legOffset + legLength), y + box / 2 + Math.sin(legAngle2) * (legOffset + legLength));
+            ctx.stroke();
+        }
+    
+        if (isHead) {
+          const eyeOffset = box * 0.2;
+          const eyeRadius = box * 0.12; 
+          const pupilRadius = box * 0.06;
+    
+          ctx.fillStyle = 'white';
+          ctx.beginPath();
+          ctx.arc(x + box / 2 - eyeOffset, y + box / 2 - eyeOffset, eyeRadius, 0, Math.PI * 2);
+          ctx.arc(x + box / 2 + eyeOffset, y + box / 2 - eyeOffset, eyeRadius, 0, Math.PI * 2);
+          ctx.fill();
+    
+          ctx.fillStyle = 'black';
+          ctx.beginPath();
+          ctx.arc(x + box / 2 - eyeOffset, y + box / 2 - eyeOffset, pupilRadius, 0, Math.PI * 2);
+          ctx.arc(x + box / 2 + eyeOffset, y + box / 2 - eyeOffset, pupilRadius, 0, Math.PI * 2);
+          ctx.fill();
+    
+          ctx.strokeStyle = '#a0522d';
+          ctx.lineWidth = 2;
+          const antennaLength = box * 0.6;
+          const antennaBend = box * 0.1;
+    
+          ctx.beginPath();
+          ctx.moveTo(x + box / 2 - eyeOffset, y + box / 2 - eyeOffset - eyeRadius);
+          ctx.quadraticCurveTo(
+            x + box / 2 - eyeOffset - antennaBend, y + box / 2 - eyeOffset - eyeRadius - antennaLength / 2,
+            x + box / 2 - eyeOffset - antennaBend * 2, y + box / 2 - eyeOffset - eyeRadius - antennaLength
+          );
+          ctx.stroke();
+    
+          ctx.beginPath();
+          ctx.moveTo(x + box / 2 + eyeOffset, y + box / 2 - eyeOffset - eyeRadius);
+          ctx.quadraticCurveTo(
+            x + box / 2 + eyeOffset + antennaBend, y + box / 2 - eyeOffset - eyeRadius - antennaLength / 2,
+            x + box / 2 + eyeOffset + antennaBend * 2, y + box / 2 - eyeOffset - eyeRadius - antennaLength
+          );
+          ctx.stroke();
+        }
+        ctx.shadowBlur = 0; 
+      }
+    
+    
+      function draw() {
+          if (isPaused) return; 
+    
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          drawGrid();
+    
+          food.forEach(f => drawSpider(f.x, f.y));
+    
+          if (nextDirection) {
+            direction = nextDirection;
+            nextDirection = null;
+          }
+          
+          let headX = snake[0].x;
+          let headY = snake[0].y;
+    
+          const step = box; 
+    
+          if (direction === 'LEFT') headX -= step;
+          if (direction === 'UP') headY -= step;
+          if (direction === 'RIGHT') headX += step;
+          if (direction === 'DOWN') headY += step;
+    
+          let headAngle = 0; 
+          if (direction === 'RIGHT') headAngle = 0;
+          else if (direction === 'DOWN') headAngle = Math.PI / 2;
+          else if (direction === 'LEFT') headAngle = Math.PI;
+          else if (direction === 'UP') headAngle = -Math.PI / 2;
+    
+          let ate = false;
+          for (let i = 0; i < food.length; i++) {
+            if (headX === food[i].x && headY === food[i].y) {
+              ate = true;
+              score++;
+              document.getElementById('score').innerText = 'Puntaje: ' + score;
+              food.splice(i, 1);
+              if (!allApples) food.push(randomFood());
+              break;
+            }
+          }
+    
+          if (!ate) {
+            snake.pop();
+          }
+    
+          const newHead = { x: headX, y: headY };
+    
+          if (
+            headX < 0 || headY < 0 ||
+            headX >= canvas.width || headY >= canvas.height ||
+            collision(newHead, snake)
+          ) {
+            clearInterval(game);
+            gameOver();
+            return;
+          }
+    
+          snake.unshift(newHead);
+    
+          // Lógica de niveles y victoria
+          let levelChanged = false;
+          if (score >= 15 && level === 1) {
+              level = 2;
+              levelChanged = true;
+              showMessage("¡NIVEL 2 DESBLOQUEADO!", '#6eff6e');
+          } else if (score >= 20 && level === 2) {
+              level = 3;
+              levelChanged = true;
+              showMessage("¡NIVEL 3 DESBLOQUEADO!", '#6eff6e');
+          }
+    
+          if (levelChanged) {
+              setGameSpeed(level);
+          }
+    
+          if (score >= 30 && level === 3) {
+              winGame();
+              return;
+          }
+    
+          for (let i = 0; i < snake.length; i++) {
+              let segmentAngle = headAngle; 
+              if (i < snake.length -1) { 
+                  const dx = snake[i+1].x - snake[i].x;
+                  const dy = snake[i+1].y - snake[i].y;
+                  segmentAngle = Math.atan2(dy, dx) + Math.PI; 
+              } else if (i > 0) { 
+                  const dx = snake[i].x - snake[i-1].x;
+                  const dy = snake[i].y - snake[i-1].y;
+                  segmentAngle = Math.atan2(dy, dx) + Math.PI; 
+              }
+              drawSnakePart(snake[i].x, snake[i].y, i === 0, segmentAngle);
+          }
+      }
+    
+      function triggerAllApples() {
+        allApples = true;
+        food = [];
+        for (let x = 0; x < canvas.width; x += box) {
+          for (let y = 0; y < canvas.height; y += box) {
+            if (!collision({x, y}, snake)) {
+              food.push({ x, y });
+            }
+          }
+        }
+        setTimeout(() => {
+          allApples = false;
+          food = [randomFood()]; 
+        }, 2000); 
+      }
+    
+      function collision(head, arr) {
+        return arr.some(seg => seg.x === head.x && seg.y === head.y);
+      }
+    
+      function showMessage(message, color) {
+        const levelUpDiv = document.getElementById('level-up-message');
+        levelUpDiv.innerText = message;
+        levelUpDiv.style.color = color;
+        levelUpDiv.style.textShadow = `0 0 20px ${color}, 0 0 40px ${color}`;
+        levelUpDiv.style.visibility = 'visible';
+        
+        // Al mostrar el mensaje de nivel, pausamos el juego brevemente
+        clearInterval(game); 
+        setTimeout(() => {
+            levelUpDiv.style.visibility = 'hidden';
+            if (!isPaused) { // Solo reanudar si no está en pausa manual
+                game = setInterval(draw, speed); 
+            }
+        }, 1500); 
+      }
+    
+      function gameOver() {
+        const overlay = document.getElementById('game-over');
+        document.getElementById('end-message').innerText = '🐛 ¡GAME OVER! 🕷️';
+        document.getElementById('final-score').innerText = 'Puntaje final: ' + score + ' (Nivel ' + level + ')';
+        overlay.style.visibility = 'visible';
+        clearInterval(game);
+      }
+    
+      function winGame() {
+        clearInterval(game);
+        const overlay = document.getElementById('game-over');
+        document.getElementById('end-message').innerText = '🎉 ¡HAS GANADO! 🏆';
+        document.getElementById('final-score').innerText = 'Puntaje final: ' + score + ' (¡Todos los niveles completados!)';
+        overlay.style.visibility = 'visible';
+      }
+    
+      document.getElementById('restart-btn').addEventListener('click', initGame);
+    
+      // (Bloque de compatibilidad roundRect se mantiene)
+      if (!CanvasRenderingContext2D.prototype.roundRect) {
+        CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+          if (w < 2 * r) r = w / 2;
+          if (h < 2 * r) r = h / 2;
+          this.beginPath();
+          this.moveTo(x + r, y);
+          this.arcTo(x + w, y, x + w, y + h, r);
+          this.arcTo(x + w, y + h, x, y + h, r);
+          this.arcTo(x, y + h, x, y, r);
+          this.arcTo(x, y, x + w, y, r);
+          this.closePath();
+          return this;
+        };
+      }
+    
+      initGame();
+    </script>
